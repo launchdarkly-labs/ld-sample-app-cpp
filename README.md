@@ -1,73 +1,230 @@
-# LaunchDarkly Sample App for C++
+# LaunchDarkly Sample App for C++ and JavaScript
+
+ToggleWear Mini is a one-page swag store that shows how to use LaunchDarkly
+feature flags and targeting. The server is C++. The page is plain
+JavaScript, with no framework and no build step.
+
+It is meant for learning, so the code is short and uses the simplest form of
+each SDK call.
+
+## What it shows
+
+| Flag key            | Type    | Evaluated in         | What it does                                  |
+| ------------------- | ------- | -------------------- | --------------------------------------------- |
+| `announcementOffer` | String  | Browser (JavaScript) | Picks the message in the bar at the top       |
+| `earlyAccessDrop`   | Boolean | Browser (JavaScript) | Shows or hides the "Early access" section     |
+| `memberPricing`     | Boolean | Server (C++)         | Adds a 15% member discount to product prices  |
+
+Use the **Shop as** menu to switch between five shoppers. Each shopper is a
+LaunchDarkly context with a `role` and a `tier`. Segments group the shoppers
+by those attributes, and the flags target the segments.
+
+| Shopper        | Context key      | `role`      | `tier`     | Segment          |
+| -------------- | ---------------- | ----------- | ---------- | ---------------- |
+| Guest          | `guest`          | `shopper`   | `none`     | none             |
+| Alex Rivera    | `alex-rivera`    | `shopper`   | `gold`     | Gold Members     |
+| Diane Whitaker | `diane-whitaker` | `shopper`   | `platinum` | Platinum Members |
+| Megan Caldwell | `megan-caldwell` | `beta`      | `none`     | Beta Testers     |
+| Chris Donovan  | `chris-donovan`  | `developer` | `none`     | Developers       |
+
+The page updates as soon as you change a flag in LaunchDarkly. There is no
+need to reload.
+
+## Where to look in the code
+
+| To learn how to...                 | Look at                                            |
+| ---------------------------------- | -------------------------------------------------- |
+| Connect the C++ SDK                | `main()` in `main.cc`                              |
+| Build a context in C++             | `buildContext()` in `main.cc`                      |
+| Evaluate a flag in C++             | `getProducts()` in `main.cc`                       |
+| Start the JavaScript SDK           | `start()` in `static/js/app.js`                    |
+| Listen for flag changes            | `start()` in `static/js/app.js`                    |
+| Evaluate a flag in JavaScript      | `showAnnouncement()` in `static/js/app.js`         |
+| Switch to a different context      | `switchShopper()` in `static/js/app.js`            |
+
+### A note on listeners
+
+The JavaScript SDK has flag change listeners, and this app uses them
+(`ldClient.on('change:flagKey', ...)`).
+
+The C++ server SDK does not have a flag change listener. It does not need
+one here: the C++ client keeps a streaming connection open, so every call to
+`BoolVariation` uses the latest rules. To update the page when
+`memberPricing` changes, the browser listens for that flag and asks the C++
+server for the products again.
 
 ## Requirements
 
-* C++ 17+ compiler and dev tools
-  - cmake 3.19+
-  - boost 1.81+
-  - openssl 1.1+
-  - libpthread
-  - drogon 1.9+
+* A C++17 compiler
+* CMake 3.19 or higher
+* Boost 1.81 or higher
+* OpenSSL
+* Git, which CMake uses to download the libraries
+* A LaunchDarkly account. A free trial or Developer plan is enough.
+* A browser with internet access. The page loads the LaunchDarkly JavaScript
+  SDK and a font from public CDNs.
 
-* LaunchDarkly Flags:
-  - **Release: UI Enhancements**, key: `release-ui-enhancements`
-  - **Release: Home Page Slider**, key: `release-home-page-slider`
-  - **Coffee Promo 1**, key: `coffee-promo-1`
-  - **Coffee Promo 2**, key: `coffee-promo-2`
-  - **Banner Text**, key: `banner-text`
+To install the tools and libraries:
 
-## Setup
-
-NOTE: These specific instructions are for Ubuntu 24 LTS.
-
-Install libraries and dev tools
+macOS, with [Homebrew](https://brew.sh):
 
 ```
-apt update
-apt install -y build-essential cmake openssl libc6-dev libpthread-stubs0-dev libboost-all-dev libjsoncpp-dev uuid-dev zlib1g-dev libssl-dev
+xcode-select --install
+brew install cmake boost openssl
 ```
 
-Install Drogon
+Ubuntu 24.04 or higher:
 
 ```
-git clone https://github.com/drogonframework/drogon
-cd drogon
-git submodule update --init
-mkdir build
-cd build
-cmake ..
-make && sudo make install
-cd ../..
+sudo apt update
+sudo apt install -y build-essential cmake git libboost-all-dev libssl-dev
 ```
 
-Close this repo and the SDK repo and build the app
+Older Ubuntu and Debian releases come with a Boost that is too old.
+
+You do not need to download the LaunchDarkly C++ SDK or the web server
+library ([cpp-httplib](https://github.com/yhirose/cpp-httplib)). CMake
+downloads both when you build the app. The versions are set in
+`CMakeLists.txt`.
+
+To check your CMake version:
 
 ```
-git clone https://github.com/launchdarkly-labs/ld-sample-app-cpp
+cmake --version
+```
+
+## LaunchDarkly setup
+
+Do all of these steps in one project and one environment, for example the
+**Test** environment of a new project. Segments and flag rules belong to an
+environment, so use the keys from that same environment later.
+
+### 1. Create four segments
+
+In **Segments**, choose **Create segment**, then **Rule-based segment**.
+Give each segment one rule. Leave the context kind as `user`.
+
+| Name             | Key                | Rule                               |
+| ---------------- | ------------------ | ---------------------------------- |
+| Developers       | `developers`       | `role` is one of `developer`       |
+| Beta Testers     | `beta-testers`     | `role` is one of `beta`            |
+| Gold Members     | `gold-members`     | `tier` is one of `gold`            |
+| Platinum Members | `platinum-members` | `tier` is one of `platinum`        |
+
+`role` and `tier` will not appear in the attribute menu until the app has
+run once. Type the name and choose to add it.
+
+### 2. Create three flags
+
+In **Flags**, choose **Create flag**. For every flag:
+
+* Use the exact key shown. LaunchDarkly suggests a key based on the name, so
+  edit the key before you save. Keys cannot be changed later.
+* Check **SDKs using Client-side ID** under *Client-side SDK availability*.
+  Without it, the browser cannot see the flag.
+
+**Announcement Offer**
+
+| Setting    | Value                                                     |
+| ---------- | --------------------------------------------------------- |
+| Key        | `announcementOffer`                                       |
+| Type       | String                                                    |
+| Variations | `free-shipping`, `first-order-discount`, `member-message` |
+
+**Early Access Drop**
+
+| Setting    | Value             |
+| ---------- | ----------------- |
+| Key        | `earlyAccessDrop` |
+| Type       | Boolean           |
+| Variations | `true`, `false`   |
+
+**Member Pricing**
+
+| Setting    | Value           |
+| ---------- | --------------- |
+| Key        | `memberPricing` |
+| Type       | Boolean         |
+| Variations | `true`, `false` |
+
+### 3. Add targeting rules
+
+Open each flag, add the rule, set the default rule, turn the flag **On**,
+then choose **Review and save**.
+
+| Flag                | Rule                                                                           | Default rule            | When off                |
+| ------------------- | ------------------------------------------------------------------------------ | ----------------------- | ----------------------- |
+| `announcementOffer` | Context is in segment Gold Members or Platinum Members: serve `member-message` | serve `free-shipping`   | serve `free-shipping`   |
+| `earlyAccessDrop`   | Context is in segment Beta Testers or Developers: serve `true`                 | serve `false`           | serve `false`           |
+| `memberPricing`     | Context is in segment Gold Members or Platinum Members: serve `true`           | serve `false`           | serve `false`           |
+
+The `first-order-discount` variation is not used by a rule. It is there for
+you to try: make it the default rule and watch the bar change.
+
+The app still runs if a flag is missing. It uses the fallback value in the
+code instead.
+
+### 4. Copy your keys
+
+Choose the project and environment you used above. Open the environment's
+keys (press Cmd+K or Ctrl+K and search for "copy SDK key") and copy two
+values:
+
+* **SDK key**: starts with `sdk-`. This is a secret. The C++ server uses it.
+* **Client-side ID**: a 24 character ID. This one is safe to send to
+  browsers. The JavaScript SDK uses it.
+
+## App setup
+
+Clone this repo locally
+
+```
+git clone https://github.com/launchdarkly-labs/ld-sample-app-cpp.git
 cd ld-sample-app-cpp
-git clone https://github.com/launchdarkly/cpp-sdks.git
-cd cpp-sdks
-mkdir build && cd build
-cmake ..
-cmake --build .
-cmake --install .
-cd ../..
-mkdir build && cd build
-cmake ..
-cmake --build .
 ```
 
 Add LaunchDarkly keys
 
-* While still in the `build` directory, rename `.env.example` to `.env`
-* In the `.env` file, replace the fake keys with your LaunchDarkly SDK key and client-side key
+* Rename `.env.example` to `.env`
+* In the `.env` file, replace the fake keys with your SDK key and client-side ID
+
+```
+LD_SDK_KEY=sdk-your-sdk-key
+LD_CLIENT_KEY=your-client-side-id
+```
+
+The `.env` file is in `.gitignore`, so your keys will not be committed. You
+can also set `LD_SDK_KEY` and `LD_CLIENT_KEY` as normal environment
+variables instead of using a `.env` file.
+
+## Build
+
+From the project folder:
+
+```
+cmake -B build
+cmake --build build
+```
+
+The first build downloads the libraries and compiles the LaunchDarkly SDK,
+which takes a few minutes. Later builds are fast.
 
 ## Run
 
-To run the site, from the `build` directory:
+To run the site, from the project folder:
 
 ```
-./ld-sample-app-cpp
+./build/ld-sample-app-cpp
+```
+
+Run it from the project folder, not from inside `build`. The app looks for
+the `.env` file and the `static` folder in the folder you run it from.
+
+When it is ready you will see:
+
+```
+LaunchDarkly SDK successfully initialized!
+ToggleWear Mini is running at http://localhost:3000
 ```
 
 In your browser, navigate to:
@@ -75,5 +232,37 @@ In your browser, navigate to:
 ```
 http://localhost:3000
 ```
+
+If you change `main.cc`, stop the server, run `cmake --build build` again,
+and start it again. Changes to the files in `static` show up when you reload
+the page.
+
+Press Ctrl+C to stop the server.
+
+## Try it
+
+1. Choose **Megan Caldwell** in the **Shop as** menu. The Early access
+   section appears, because she is in the Beta Testers segment.
+2. Choose **Alex Rivera**. The announcement changes and prices show a member
+   discount, because he is in the Gold Members segment.
+3. In LaunchDarkly, change the default rule of `announcementOffer` to serve
+   `first-order-discount` and save. Watch the bar change for the Guest
+   shopper and a new line appear in the **Change listener log**.
+
+The log also gets new lines when you switch shoppers. The listeners run
+whenever a flag value changes for the current context, whatever the cause.
+
+## Troubleshooting
+
+| Problem                                      | Fix                                                                                                     |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| CMake cannot find Boost or OpenSSL           | Install the libraries in **Requirements**, delete the `build` folder, and build again.          |
+| `LD_SDK_KEY is not set`                      | A key is missing (the message may name `LD_CLIENT_KEY` instead). Create the `.env` file in the project folder and run the app from that folder. |
+| `Could not find the static folder`           | Run the app from the project folder: `./build/ld-sample-app-cpp`.                                       |
+| `LaunchDarkly SDK failed to initialize`      | The SDK key is wrong. Copy it again. Make sure it is the SDK key, not the mobile key or client-side ID. |
+| Browser console says `Environment not found` | The client-side ID is wrong, or it is from a different environment than the SDK key.                    |
+| A flag never changes in the browser          | Check **SDKs using Client-side ID** on that flag, and check the flag key matches exactly.               |
+| Switching shoppers changes nothing           | Check the flag is **On** and the segments are in the same environment as your keys.                     |
+| `Could not start the server on port 3000`    | Another program is using the port. Stop the other program, or change `PORT` near the top of `main.cc` and build again. |
 
 Enjoy!
