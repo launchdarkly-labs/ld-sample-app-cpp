@@ -307,6 +307,7 @@ whenever a flag value changes for the current context, whatever the cause.
 
 | Problem                                      | Fix                                                                                                     |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| The setup script says `CERTIFICATE_VERIFY_FAILED` | Your Python cannot check web certificates. This happens with Python from python.org on macOS. Open the Python folder in **Applications** and run **Install Certificates.command**, or run the script with `/usr/bin/python3`. |
 | CMake cannot find Boost or OpenSSL           | Install the libraries in **Requirements**, delete the `build` folder, and build again.          |
 | `LD_SDK_KEY is not set`                      | A key is missing (the message may name `LD_CLIENT_KEY` instead). Create the `.env` file in the project folder and start the app with `cmake --build build --target run`. |
 | `Could not find the static folder`           | Start the app with `cmake --build build --target run`, or run `./build/ld-sample-app-cpp` from the project folder. |
