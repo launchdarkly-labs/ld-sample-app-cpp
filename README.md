@@ -7,7 +7,8 @@
   - boost 1.81+
   - openssl 1.1+
   - libpthread
-  - drogon 1.9+
+
+The web server ([cpp-httplib](https://github.com/yhirose/cpp-httplib)) and template engine ([inja](https://github.com/pantor/inja)) are header-only and are downloaded automatically by cmake.
 
 * LaunchDarkly Flags:
   - **Release: UI Enhancements**, key: `release-ui-enhancements`
@@ -24,34 +25,15 @@ Install libraries and dev tools
 
 ```
 apt update
-apt install -y build-essential cmake openssl libc6-dev libpthread-stubs0-dev libboost-all-dev libjsoncpp-dev uuid-dev zlib1g-dev libssl-dev
+apt install -y build-essential cmake openssl libc6-dev libpthread-stubs0-dev git libboost-all-dev zlib1g-dev libssl-dev
 ```
 
-Install Drogon
-
-```
-git clone https://github.com/drogonframework/drogon
-cd drogon
-git submodule update --init
-mkdir build
-cd build
-cmake ..
-make && sudo make install
-cd ../..
-```
-
-Close this repo and the SDK repo and build the app
+Clone this repo and the SDK repo and build the app (the SDK is built as part of the app)
 
 ```
 git clone https://github.com/launchdarkly-labs/ld-sample-app-cpp
 cd ld-sample-app-cpp
 git clone https://github.com/launchdarkly/cpp-sdks.git
-cd cpp-sdks
-mkdir build && cd build
-cmake ..
-cmake --build .
-cmake --install .
-cd ../..
 mkdir build && cd build
 cmake ..
 cmake --build .

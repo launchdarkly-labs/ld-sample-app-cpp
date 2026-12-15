@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>[[ title ]] • Coffee Supply Co.</title>
+    <title>{{ title }} • Coffee Supply Co.</title>
     <meta name="description"
         content="Wholesale supplies for local coffee shops—beans, cups, grinders, espresso machines, syrups and more.">
     <link rel="stylesheet" href="/static/css/styles.css">
@@ -26,23 +26,19 @@
             </a>
             <button class="nav-toggle" aria-label="Toggle navigation">Menu</button>
             <ul role="menubar" aria-label="Primary">
-                <li role="none"><a role="menuitem" href="/" <%c++ if(@@.get<std::string>("currentPath")=="/") {%>
-                        style="background: rgba(163,90,43,.08);" <%c++}%>>Home</a>
+                <li role="none"><a role="menuitem" href="/"{% if currentPath == "/" %} style="background: rgba(163,90,43,.08);"{% endif %}>Home</a>
                 </li>
-                <li role="none"><a role="menuitem" href="/about" <%c++ if(@@.get<std::string>("currentPath")=="/about") {%>
-                        style="background: rgba(163,90,43,.08);" <%c++}%>>About</a>
+                <li role="none"><a role="menuitem" href="/about"{% if currentPath == "/about" %} style="background: rgba(163,90,43,.08);"{% endif %}>About</a>
                 </li>
-                <li role="none"><a role="menuitem" href="/products" <%c++ if(@@.get<std::string>("currentPath")=="/products") {%>
-                        style="background: rgba(163,90,43,.08);" <%c++}%>>Products</a>
+                <li role="none"><a role="menuitem" href="/products"{% if currentPath == "/products" %} style="background: rgba(163,90,43,.08);"{% endif %}>Products</a>
                 </li>
-                <li role="none"><a role="menuitem" href="/contact" <%c++ if(@@.get<std::string>("currentPath")=="/contact") {%>
-                        style="background: rgba(163,90,43,.08);" <%c++}%>>Contact</a>
+                <li role="none"><a role="menuitem" href="/contact"{% if currentPath == "/contact" %} style="background: rgba(163,90,43,.08);"{% endif %}>Contact</a>
                 </li>
             </ul>
         </div>
     </header>
 
-  [[]]
+{% block content %}{% endblock %}
 
 <footer class="footer">
     <div class="container">
@@ -64,7 +60,7 @@
         <small>© 2025 Coffee Supply Co. • Built with love (and caffeine).</small>
     </div>
 </footer>
-<script>const clientKey = "[[ clientKey ]]";</script>
+<script>const clientKey = "{{ clientKey }}";</script>
 </body>
 
 </html>

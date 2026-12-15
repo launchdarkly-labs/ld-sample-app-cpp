@@ -1,6 +1,7 @@
-<%layout Layout %>
+{% extends "layout.html" %}
 
-<section id="home-page-slider" class="carousel" tabindex="0" <%c++ if(!@@.get<bool>("homePageSlider")) {%> style="display: none;" <%c++}%>>
+{% block content %}
+<section id="home-page-slider" class="carousel" tabindex="0" {% if not homePageSlider %}style="display: none;"{% endif %}>
   <div class="slides">
     <div class="slide" style="background-image:url('static/img/banner-1.jpg')">
       <div class="overlay"></div>
@@ -49,11 +50,11 @@
   </div>
 </section>
 
-<section class="section" id="coffee-promo-section" <%c++ if(@@.get<bool>("coffeePromo1")||@@.get<bool>("coffeePromo2")) {%> style="display: block;" <%c++} else {%> style="display: none;" <%c++}%>>
+<section class="section" id="coffee-promo-section" style="display: {% if coffeePromo1 or coffeePromo2 %}block{% else %}none{% endif %};">
   <div class="container">
     <h2>Current Promotions</h2>
     <div class="promo-grid">
-      <article class="promo" id="coffee-promo-1" <%c++ if(@@.get<bool>("coffeePromo1")) {%> style="display: block;" <%c++} else {%> style="display: none;" <%c++}%>>
+      <article class="promo" id="coffee-promo-1" style="display: {% if coffeePromo1 %}block{% else %}none{% endif %};">
         <div>
           <span class="badge">Limited • August</span>
           <h3>Buy 5 Syrups, Get 1 Free</h3>
@@ -61,7 +62,7 @@
         </div>
         <a class="btn secondary" href="/products">Browse Syrups</a>
       </article>
-      <article class="promo" id="coffee-promo-2" <%c++ if(@@.get<bool>("coffeePromo2")) {%> style="display: block;" <%c++} else {%> style="display: none;" <%c++}%>>
+      <article class="promo" id="coffee-promo-2" style="display: {% if coffeePromo2 %}block{% else %}none{% endif %};">
         <div>
           <span class="badge">New Roast</span>
           <h3>15% Off House Espresso Beans (22 lb)</h3>
@@ -100,3 +101,4 @@
     </div>
   </div>
 </section>
+{% endblock %}
