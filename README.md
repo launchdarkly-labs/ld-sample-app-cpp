@@ -82,6 +82,11 @@ sudo apt install -y build-essential cmake git libboost-all-dev libssl-dev
 
 Older Ubuntu and Debian releases come with a Boost that is too old.
 
+Ubuntu 24.04 comes with Boost 1.83. The LaunchDarkly C++ SDK lists that one
+version as not supported, but this app was built and run with it on Ubuntu
+24.04 and works. If you do get a Boost error, use Ubuntu 25.10 or higher,
+which comes with a newer Boost.
+
 You do not need to download the LaunchDarkly C++ SDK or the web server
 library ([cpp-httplib](https://github.com/yhirose/cpp-httplib)). CMake
 downloads both when you build the app. The versions are set in
@@ -100,8 +105,9 @@ There are two ways to do this. Choose one.
 ### The quick way: run the setup script
 
 The script creates the segments, the flags and their targeting rules for
-you, and writes your keys to the `.env` file. It needs Python 3, which macOS
-and Ubuntu already have.
+you, and writes your keys to the `.env` file. It needs Python 3. Ubuntu
+already has it, and on macOS it comes with the tools you installed in
+**Requirements**.
 
 1. In LaunchDarkly, open **Account settings**, then **Authorization**, and
    create an API access token with the **Writer** role. Copy the token.
@@ -115,7 +121,9 @@ python3 scripts/setup_launchdarkly.py
 
 The script asks for the token. It creates a project named
 **ToggleWear Mini** and uses its **Test** environment. To use a project you
-already have, add `--project your-project-key`.
+already have, add `--project your-project-key`. The script then uses the
+environment with the key `test`. If your project does not have one, also add
+`--environment your-environment-key`.
 
 It is safe to run the script again. It leaves alone anything that already
 exists.
@@ -239,11 +247,14 @@ From the project folder:
 
 ```
 cmake -B build
-cmake --build build --parallel
+cmake --build build --parallel 4
 ```
 
 The first build downloads the libraries and compiles the LaunchDarkly SDK,
 which takes a minute or two. Later builds are fast.
+
+The `4` is how many files are compiled at the same time. A higher number is
+faster but uses more memory.
 
 ## Run
 
