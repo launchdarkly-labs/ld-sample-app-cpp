@@ -38,7 +38,7 @@ FetchContent_MakeAvailable(httplib launchdarkly)
 # ##############################################################################
 # The app. Boost.JSON, which the SDK already needs, writes the JSON.
 
-find_package(Boost 1.81 REQUIRED COMPONENTS json)
+find_package(Boost 1.81 CONFIG REQUIRED COMPONENTS json)
 
 add_executable(${PROJECT_NAME} main.cc)
 target_link_libraries(${PROJECT_NAME} PRIVATE
