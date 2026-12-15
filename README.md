@@ -82,6 +82,11 @@ sudo apt install -y build-essential cmake git libboost-all-dev libssl-dev
 
 Older Ubuntu and Debian releases come with a Boost that is too old.
 
+Ubuntu 24.04 comes with Boost 1.83. The LaunchDarkly C++ SDK lists that one
+version as not supported, but this app was built and run with it on Ubuntu
+24.04 and works. If you do get a Boost error, use Ubuntu 25.10 or higher,
+which comes with a newer Boost.
+
 You do not need to download the LaunchDarkly C++ SDK or the web server
 library ([cpp-httplib](https://github.com/yhirose/cpp-httplib)). CMake
 downloads both when you build the app. The versions are set in
@@ -95,11 +100,43 @@ cmake --version
 
 ## LaunchDarkly setup
 
+There are two ways to do this. Choose one.
+
+### The quick way: run the setup script
+
+The script creates the segments, the flags and their targeting rules for
+you, and writes your keys to the `.env` file. It needs Python 3. Ubuntu
+already has it, and on macOS it comes with the tools you installed in
+**Requirements**.
+
+1. In LaunchDarkly, open **Account settings**, then **Authorization**, and
+   create an API access token with the **Writer** role. Copy the token.
+2. Clone this repo and run the script from the project folder:
+
+```
+git clone https://github.com/launchdarkly-labs/ld-sample-app-cpp.git
+cd ld-sample-app-cpp
+python3 scripts/setup_launchdarkly.py
+```
+
+The script asks for the token. It creates a project named
+**ToggleWear Mini** and uses its **Test** environment. To use a project you
+already have, add `--project your-project-key`. The script then uses the
+environment with the key `test`. If your project does not have one, also add
+`--environment your-environment-key`.
+
+It is safe to run the script again. It leaves alone anything that already
+exists.
+
+When it is done, skip to [Build](#build).
+
+### The manual way
+
 Do all of these steps in one project and one environment, for example the
 **Test** environment of a new project. Segments and flag rules belong to an
 environment, so use the keys from that same environment later.
 
-### 1. Create four segments
+#### 1. Create four segments
 
 In **Segments**, choose **Create segment**, then **Rule-based segment**.
 Give each segment one rule. Leave the context kind as `user`.
@@ -114,7 +151,7 @@ Give each segment one rule. Leave the context kind as `user`.
 `role` and `tier` will not appear in the attribute menu until the app has
 run once. Type the name and choose to add it.
 
-### 2. Create three flags
+#### 2. Create three flags
 
 In **Flags**, choose **Create flag**. For every flag:
 
@@ -147,7 +184,7 @@ In **Flags**, choose **Create flag**. For every flag:
 | Type       | Boolean         |
 | Variations | `true`, `false` |
 
-### 3. Add targeting rules
+#### 3. Add targeting rules
 
 Open each flag, add the rule, set the default rule, turn the flag **On**,
 then choose **Review and save**.
@@ -164,7 +201,7 @@ you to try: make it the default rule and watch the bar change.
 The app still runs if a flag is missing. It uses the fallback value in the
 code instead.
 
-### 4. Copy your keys
+#### 4. Copy your keys
 
 Choose the project and environment you used above. Open the environment's
 keys (press Cmd+K or Ctrl+K and search for "copy SDK key") and copy two
@@ -176,6 +213,8 @@ values:
 
 ## App setup
 
+If you ran the setup script, this is already done. Skip to [Build](#build).
+
 Clone this repo locally
 
 ```
@@ -185,8 +224,13 @@ cd ld-sample-app-cpp
 
 Add LaunchDarkly keys
 
-* Rename `.env.example` to `.env`
-* In the `.env` file, replace the fake keys with your SDK key and client-side ID
+Copy `.env.example` to `.env`:
+
+```
+cp .env.example .env
+```
+
+In the `.env` file, replace the fake keys with your SDK key and client-side ID:
 
 ```
 LD_SDK_KEY=sdk-your-sdk-key
@@ -203,22 +247,28 @@ From the project folder:
 
 ```
 cmake -B build
-cmake --build build
+cmake --build build --parallel 4
 ```
 
 The first build downloads the libraries and compiles the LaunchDarkly SDK,
-which takes a few minutes. Later builds are fast.
+which takes a minute or two. Later builds are fast.
+
+The `4` is how many files are compiled at the same time. A higher number is
+faster but uses more memory.
 
 ## Run
 
 To run the site, from the project folder:
 
 ```
-./build/ld-sample-app-cpp
+cmake --build build --target run
 ```
 
-Run it from the project folder, not from inside `build`. The app looks for
-the `.env` file and the `static` folder in the folder you run it from.
+This builds the app first if `main.cc` has changed, then starts it.
+
+You can also start the app directly with `./build/ld-sample-app-cpp`. If you
+do, run it from the project folder, not from inside `build`. The app looks
+for the `.env` file and the `static` folder in the folder you run it from.
 
 When it is ready you will see:
 
@@ -233,11 +283,12 @@ In your browser, navigate to:
 http://localhost:3000
 ```
 
-If you change `main.cc`, stop the server, run `cmake --build build` again,
-and start it again. Changes to the files in `static` show up when you reload
+If you change `main.cc`, stop the server and run the same command again.
+Changes to the files in `static` show up when you reload
 the page.
 
-Press Ctrl+C to stop the server.
+Press Ctrl+C to stop the server. You may see a line such as
+`make: *** [run] Interrupt`. That is normal.
 
 ## Try it
 
@@ -257,8 +308,8 @@ whenever a flag value changes for the current context, whatever the cause.
 | Problem                                      | Fix                                                                                                     |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | CMake cannot find Boost or OpenSSL           | Install the libraries in **Requirements**, delete the `build` folder, and build again.          |
-| `LD_SDK_KEY is not set`                      | A key is missing (the message may name `LD_CLIENT_KEY` instead). Create the `.env` file in the project folder and run the app from that folder. |
-| `Could not find the static folder`           | Run the app from the project folder: `./build/ld-sample-app-cpp`.                                       |
+| `LD_SDK_KEY is not set`                      | A key is missing (the message may name `LD_CLIENT_KEY` instead). Create the `.env` file in the project folder and start the app with `cmake --build build --target run`. |
+| `Could not find the static folder`           | Start the app with `cmake --build build --target run`, or run `./build/ld-sample-app-cpp` from the project folder. |
 | `LaunchDarkly SDK failed to initialize`      | The SDK key is wrong. Copy it again. Make sure it is the SDK key, not the mobile key or client-side ID. |
 | Browser console says `Environment not found` | The client-side ID is wrong, or it is from a different environment than the SDK key.                    |
 | A flag never changes in the browser          | Check **SDKs using Client-side ID** on that flag, and check the flag key matches exactly.               |
