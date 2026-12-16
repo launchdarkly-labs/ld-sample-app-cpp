@@ -6,6 +6,7 @@
 //   1. Connecting to LaunchDarkly      -> main()
 //   2. Building a context              -> buildContext()
 //   3. Evaluating a flag for a context -> getProducts()
+//   4. Sending a custom event          -> addToCart()
 
 #include <launchdarkly/context_builder.hpp>
 #include <launchdarkly/server_side/client.hpp>
@@ -25,6 +26,8 @@
 #include <iostream>
 #include <map>
 #include <memory>
+#include <optional>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -117,23 +120,53 @@ void getConfig(const std::string& clientSideId, httplib::Response& response) {
     response.set_content(boost::json::serialize(body), "application/json");
 }
 
+// Finds the shopper the browser asked for. Falls back to the guest.
+const Shopper& findShopper(const httplib::Request& request) {
+    for (const Shopper& shopper : SHOPPERS) {
+        if (shopper.key == request.get_param_value("shopper")) {
+            return shopper;
+        }
+    }
+    return SHOPPERS[0];
+}
+
+// Turns a reason into JSON for the browser, such as
+// {"kind": "RULE_MATCH", "ruleIndex": 0} or
+// {"kind": "ERROR", "errorKind": "FLAG_NOT_FOUND"}.
+// The SDK gives the kind as an enum. Writing the enum to a stream gives
+// its name in upper case, which is the form every LaunchDarkly SDK uses.
+boost::json::value reasonToJson(const std::optional<launchdarkly::EvaluationReason>& reason) {
+    if (!reason) {
+        return nullptr;
+    }
+    std::ostringstream kind;
+    kind << reason->Kind();
+    boost::json::object json = {{"kind", kind.str()}};
+    if (reason->RuleIndex()) {
+        json["ruleIndex"] = *reason->RuleIndex();
+    }
+    if (reason->ErrorKind()) {
+        std::ostringstream errorKind;
+        errorKind << *reason->ErrorKind();
+        json["errorKind"] = errorKind.str();
+    }
+    return json;
+}
+
 // GET /api/products?shopper=alex-rivera
 // Evaluates the memberPricing flag in C++ for the chosen shopper.
 void getProducts(launchdarkly::server_side::Client& client,
                  const httplib::Request& request,
                  httplib::Response& response) {
-    // Find the shopper the browser asked for. Fall back to the guest.
-    Shopper shopper = SHOPPERS[0];
-    for (const Shopper& each : SHOPPERS) {
-        if (each.key == request.get_param_value("shopper")) {
-            shopper = each;
-        }
-    }
-    launchdarkly::Context context = buildContext(shopper);
+    launchdarkly::Context context = buildContext(findShopper(request));
 
     // Evaluate the flag. The last argument is the fallback value, used when
     // the flag does not exist or LaunchDarkly cannot be reached.
-    bool memberPricing = client.BoolVariation(context, "memberPricing", false);
+    //
+    // BoolVariation() gives only the value. BoolVariationDetail() also
+    // gives the reason for the value, such as which rule matched.
+    launchdarkly::EvaluationDetail<bool> detail = client.BoolVariationDetail(context, "memberPricing", false);
+    bool memberPricing = detail.Value();
 
     boost::json::array products;
     for (const Product& product : PRODUCTS) {
@@ -154,7 +187,28 @@ void getProducts(launchdarkly::server_side::Client& client,
 
     boost::json::object body = {
         {"memberPricing", memberPricing},
+        {"memberPricingReason", reasonToJson(detail.Reason())},
         {"products", products},
+    };
+    response.set_content(boost::json::serialize(body), "application/json");
+}
+
+// POST /api/cart?shopper=alex-rivera&product=Bucket%20Hat
+// Sends a custom event to LaunchDarkly. Metrics count these events, so
+// you can measure what a flag change does to your shoppers.
+void addToCart(launchdarkly::server_side::Client& client,
+               const httplib::Request& request,
+               httplib::Response& response) {
+    launchdarkly::Context context = buildContext(findShopper(request));
+    std::string product = request.get_param_value("product");
+
+    // "add-to-cart" is the event key. A metric in LaunchDarkly listens for
+    // this key. The data is optional and can be any JSON.
+    client.Track(context, "add-to-cart", launchdarkly::Value::Object{{"product", product}});
+
+    boost::json::object body = {
+        {"event", "add-to-cart"},
+        {"product", product},
     };
     response.set_content(boost::json::serialize(body), "application/json");
 }
@@ -240,6 +294,9 @@ int main() {
     });
     server.Get("/api/products", [&](const httplib::Request& request, httplib::Response& response) {
         getProducts(*client, request, response);
+    });
+    server.Post("/api/cart", [&](const httplib::Request& request, httplib::Response& response) {
+        addToCart(*client, request, response);
     });
 
     // Everything else is a plain file from the static folder. The header
