@@ -1,0 +1,16 @@
+# Dependabot opens a pull request when a dependency has a new version.
+# It checks once a month, and puts all the updates of one kind in a single
+# pull request. The CI workflow then shows whether the sample still works.
+#
+# Dependabot cannot see the libraries that CMake downloads (the LaunchDarkly
+# SDK and cpp-httplib in CMakeLists.txt). Update those by hand.
+
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ["*"]
